@@ -1,0 +1,42 @@
+name: CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/arduino-lint-action@v2
+        with:
+          library-manager: submit
+          compliance: strict
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          for f in $(find src -name '*.c'); do gcc -std=c99 -Wall -Wextra -c "$f" -o "$(basename "$f").o"; done
+          g++ -std=c++11 -Wall -Wextra -Werror -Isrc extras/test/test.cpp src/*.cpp $(ls *.o 2>/dev/null) -lm -o t
+          ./t
+  compile:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - fqbn: arduino:avr:uno
+            platforms: "- name: arduino:avr"
+          - fqbn: arduino:samd:mkrwifi1010
+            platforms: "- name: arduino:samd"
+          - fqbn: esp8266:esp8266:generic
+            platforms: "- name: esp8266:esp8266\n  source-url: https://arduino.esp8266.com/stable/package_esp8266com_index.json"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/compile-sketches@v1
+        with:
+          fqbn: ${{ matrix.fqbn }}
+          platforms: ${{ matrix.platforms }}
+          libraries: "- source-path: ./"
+          sketch-paths: "- examples"
+          cli-compile-flags: "- --warnings=all"
