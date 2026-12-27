@@ -123,6 +123,17 @@ wu_result_t wu_convert(double value, const char *from, const char *to, double *r
     return WU_OK;
 }
 
+/* Rounds halves to even, like rint(), which avr-libc does not have. */
+static double nearest(double x)
+{
+    double f = floor(x), d = x - f;
+
+    if (d > 0.5 || (d == 0.5 && fmod(f, 2.0) != 0.0)) {
+        f += 1.0;
+    }
+    return f;
+}
+
 double wu_inch_fraction(double mm, int max_denominator, long *whole, int *numerator, int *denominator)
 {
     double parts, inches;
@@ -131,7 +142,7 @@ double wu_inch_fraction(double mm, int max_denominator, long *whole, int *numera
     if (den < 1 || den > 1024 || (den & (den - 1)) != 0 || !isfinite(mm) || fabs(mm) > 1e9) {
         return NAN;
     }
-    parts = rint(mm / 25.4 * den);
+    parts = nearest(mm / 25.4 * den);
     inches = trunc(parts / den);
     num = (int)(parts - inches * den);
     *whole = (long)inches;
